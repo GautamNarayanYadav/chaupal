@@ -1,6 +1,8 @@
 from django.contrib.auth.models import User
 from django.db import models
 
+from .choices import FOLLOW_ACCEPTED, FOLLOW_STATUS_CHOICES
+
 
 class Profile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
@@ -13,13 +15,9 @@ class Profile(models.Model):
 
 
 class Follow(models.Model):
-    ACCEPTED = 'accepted'
-    PENDING = 'pending'
-    STATUS_CHOICES = [(ACCEPTED, 'Accepted'), (PENDING, 'Pending')]
-
     follower = models.ForeignKey(User, on_delete=models.CASCADE, related_name='following_set')
     following = models.ForeignKey(User, on_delete=models.CASCADE, related_name='follower_set')
-    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=ACCEPTED)
+    status = models.CharField(max_length=10, choices=FOLLOW_STATUS_CHOICES, default=FOLLOW_ACCEPTED)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -29,13 +27,3 @@ class Follow(models.Model):
     def __str__(self):
         return f'{self.follower} -> {self.following} ({self.status})'
 
-
-def can_view(user, target):
-    '''A private account is visible only to its owner and accepted followers.'''
-    if not target.profile.is_private:
-        return True
-    if not user.is_authenticated:
-        return False
-    if user == target:
-        return True
-    return Follow.objects.filter(follower=user, following=target, status=Follow.ACCEPTED).exists()

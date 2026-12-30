@@ -8,10 +8,14 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
-from accounts.models import Follow, can_view
+from accounts.choices import FOLLOW_ACCEPTED
+from accounts.helpers import can_view
+from accounts.models import Follow
 from accounts.serializers import UserMiniSerializer
 
-from .models import Comment, Like, Notification, Post, SavedPost, Story, notify
+from .choices import NOTIFICATION_COMMENT, NOTIFICATION_LIKE
+from .helpers import notify, visible_posts
+from .models import Comment, Like, Notification, Post, SavedPost, Story
 from .permissions import IsAuthorOrReadOnly
 from .serializers import (
     CommentSerializer,
@@ -20,17 +24,6 @@ from .serializers import (
     PostWriteSerializer,
     StorySerializer,
 )
-
-
-def visible_posts(user):
-    '''Public posts, your own posts, and posts from private accounts you follow.'''
-    public = Q(author__profile__is_private=False)
-    if not user.is_authenticated:
-        return Post.objects.filter(public)
-    followed = Follow.objects.filter(follower=user, status=Follow.ACCEPTED).values_list(
-        'following_id', flat=True
-    )
-    return Post.objects.filter(public | Q(author=user) | Q(author_id__in=followed))
 
 
 class PostViewSet(viewsets.ModelViewSet):
@@ -65,7 +58,7 @@ class PostViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'])
     def feed(self, request):
-        followed = Follow.objects.filter(follower=request.user, status=Follow.ACCEPTED).values_list(
+        followed = Follow.objects.filter(follower=request.user, status=FOLLOW_ACCEPTED).values_list(
             'following_id', flat=True
         )
         posts = Post.objects.filter(Q(author=request.user) | Q(author_id__in=followed)).select_related(
@@ -89,7 +82,7 @@ class PostViewSet(viewsets.ModelViewSet):
         if not created:
             like.delete()
             return Response({'liked': False, 'likes_count': post.likes.count()})
-        notify(post.author, request.user, Notification.LIKE, post)
+        notify(post.author, request.user, NOTIFICATION_LIKE, post)
         return Response({'liked': True, 'likes_count': post.likes.count()})
 
     @action(detail=True, methods=['get'])
@@ -136,7 +129,7 @@ class CommentViewSet(viewsets.ModelViewSet):
         if not can_view(self.request.user, post.author):
             raise PermissionDenied('This account is private.')
         comment = serializer.save(author=self.request.user)
-        notify(post.author, self.request.user, Notification.COMMENT, post)
+        notify(post.author, self.request.user, NOTIFICATION_COMMENT, post)
         return comment
 
 
@@ -149,7 +142,7 @@ class StoryViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if not user.is_authenticated:
             return qs.filter(author__profile__is_private=False)
-        followed = Follow.objects.filter(follower=user, status=Follow.ACCEPTED).values_list(
+        followed = Follow.objects.filter(follower=user, status=FOLLOW_ACCEPTED).values_list(
             'following_id', flat=True
         )
         return qs.filter(

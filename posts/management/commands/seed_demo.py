@@ -1,6 +1,7 @@
 from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand
 
+from accounts.choices import FOLLOW_ACCEPTED
 from accounts.models import Follow, Profile
 from posts.models import Post, Story
 
@@ -39,12 +40,12 @@ class Command(BaseCommand):
         Follow.objects.get_or_create(
             follower=users['gautam'],
             following=users['rohit'],
-            defaults={'status': Follow.ACCEPTED},
+            defaults={'status': FOLLOW_ACCEPTED},
         )
         Follow.objects.get_or_create(
             follower=users['rohit'],
             following=users['gautam'],
-            defaults={'status': Follow.ACCEPTED},
+            defaults={'status': FOLLOW_ACCEPTED},
         )
         Story.objects.get_or_create(author=users['gautam'], text='Chaupal is live!')
         self.stdout.write(self.style.SUCCESS('Demo data is ready. Login: gautam / demo12345'))

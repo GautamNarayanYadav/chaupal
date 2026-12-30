@@ -4,6 +4,8 @@ from django.contrib.auth.models import User
 from django.db import models
 from django.utils import timezone
 
+from .choices import NOTIFICATION_TYPE_CHOICES
+
 
 class Post(models.Model):
     author = models.ForeignKey(User, on_delete=models.CASCADE, related_name='posts')
@@ -65,22 +67,9 @@ class Story(models.Model):
 
 
 class Notification(models.Model):
-    LIKE = 'like'
-    COMMENT = 'comment'
-    FOLLOW = 'follow'
-    FOLLOW_REQUEST = 'follow_request'
-    FOLLOW_ACCEPT = 'follow_accept'
-    TYPE_CHOICES = [
-        (LIKE, 'Like'),
-        (COMMENT, 'Comment'),
-        (FOLLOW, 'Follow'),
-        (FOLLOW_REQUEST, 'Follow request'),
-        (FOLLOW_ACCEPT, 'Follow accepted'),
-    ]
-
     recipient = models.ForeignKey(User, on_delete=models.CASCADE, related_name='notifications')
     actor = models.ForeignKey(User, on_delete=models.CASCADE, related_name='sent_notifications')
-    type = models.CharField(max_length=20, choices=TYPE_CHOICES)
+    type = models.CharField(max_length=20, choices=NOTIFICATION_TYPE_CHOICES)
     post = models.ForeignKey(
         Post,
         on_delete=models.CASCADE,
@@ -94,8 +83,3 @@ class Notification(models.Model):
     class Meta:
         ordering = ['-created_at']
 
-
-def notify(recipient, actor, type, post=None):
-    if recipient == actor:
-        return
-    Notification.objects.create(recipient=recipient, actor=actor, type=type, post=post)

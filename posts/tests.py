@@ -5,8 +5,10 @@ from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from accounts.choices import FOLLOW_ACCEPTED, FOLLOW_PENDING
 from accounts.models import Follow, Profile
 
+from .choices import NOTIFICATION_COMMENT, NOTIFICATION_FOLLOW, NOTIFICATION_LIKE
 from .models import Notification, Post, Story
 
 
@@ -74,7 +76,7 @@ class ChaupalTests(TestCase):
         self.login('gautam')
         res = self.client.post(f'/api/posts/{post.id}/like/')
         self.assertTrue(res.data['liked'])
-        self.assertTrue(Notification.objects.filter(recipient=self.rohit, type=Notification.LIKE).exists())
+        self.assertTrue(Notification.objects.filter(recipient=self.rohit, type=NOTIFICATION_LIKE).exists())
         res = self.client.post(f'/api/posts/{post.id}/like/')
         self.assertFalse(res.data['liked'])
 
@@ -83,7 +85,7 @@ class ChaupalTests(TestCase):
         self.login('gautam')
         res = self.client.post('/api/comments/', {'post': post.id, 'body': 'Great!'}, format='json')
         self.assertEqual(res.status_code, 201)
-        self.assertTrue(Notification.objects.filter(recipient=self.rohit, type=Notification.COMMENT).exists())
+        self.assertTrue(Notification.objects.filter(recipient=self.rohit, type=NOTIFICATION_COMMENT).exists())
 
     def test_follow_public_account(self):
         self.login('gautam')
@@ -106,7 +108,7 @@ class ChaupalTests(TestCase):
 
     def test_accept_request_shows_private_posts(self):
         Post.objects.create(author=self.priya, caption='secret')
-        follow = Follow.objects.create(follower=self.gautam, following=self.priya, status=Follow.PENDING)
+        follow = Follow.objects.create(follower=self.gautam, following=self.priya, status=FOLLOW_PENDING)
         self.login('priya')
         res = self.client.post(f'/api/profiles/follow-requests/{follow.id}/accept/')
         self.assertEqual(res.status_code, 200)
@@ -117,7 +119,7 @@ class ChaupalTests(TestCase):
     def test_feed_only_followed_and_own(self):
         Post.objects.create(author=self.rohit, caption='rohit')
         Post.objects.create(author=self.priya, caption='priya')
-        Follow.objects.create(follower=self.gautam, following=self.rohit, status=Follow.ACCEPTED)
+        Follow.objects.create(follower=self.gautam, following=self.rohit, status=FOLLOW_ACCEPTED)
         self.login('gautam')
         res = self.client.get('/api/posts/feed/')
         captions = [p['caption'] for p in res.data['results']]
@@ -148,14 +150,14 @@ class ChaupalTests(TestCase):
         self.assertTrue(res.data['is_locked'])
 
     def test_toggle_private_accepts_pending(self):
-        Follow.objects.create(follower=self.gautam, following=self.priya, status=Follow.PENDING)
+        Follow.objects.create(follower=self.gautam, following=self.priya, status=FOLLOW_PENDING)
         self.login('priya')
         res = self.client.post('/api/profiles/toggle_private/')
         self.assertFalse(res.data['is_private'])
-        self.assertTrue(Follow.objects.filter(follower=self.gautam, status=Follow.ACCEPTED).exists())
+        self.assertTrue(Follow.objects.filter(follower=self.gautam, status=FOLLOW_ACCEPTED).exists())
 
     def test_unread_count_and_mark_all_read(self):
-        Notification.objects.create(recipient=self.gautam, actor=self.rohit, type=Notification.FOLLOW)
+        Notification.objects.create(recipient=self.gautam, actor=self.rohit, type=NOTIFICATION_FOLLOW)
         self.login('gautam')
         res = self.client.get('/api/notifications/unread_count/')
         self.assertEqual(res.data['count'], 1)

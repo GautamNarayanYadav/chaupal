@@ -4,8 +4,10 @@ from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
-from posts.models import Notification, notify
+from posts.choices import NOTIFICATION_FOLLOW, NOTIFICATION_FOLLOW_ACCEPT, NOTIFICATION_FOLLOW_REQUEST
+from posts.helpers import notify
 
+from .choices import FOLLOW_ACCEPTED, FOLLOW_PENDING
 from .models import Follow, Profile
 from .serializers import (
     FollowSerializer,
@@ -56,52 +58,52 @@ class ProfileViewSet(viewsets.ModelViewSet):
         if old:
             old.delete()
             return Response({'following': False, 'requested': False})
-        follow_status = Follow.PENDING if target.profile.is_private else Follow.ACCEPTED
+        follow_status = FOLLOW_PENDING if target.profile.is_private else FOLLOW_ACCEPTED
         Follow.objects.create(follower=request.user, following=target, status=follow_status)
         notify(
             target,
             request.user,
-            Notification.FOLLOW_REQUEST if follow_status == Follow.PENDING else Notification.FOLLOW,
+            NOTIFICATION_FOLLOW_REQUEST if follow_status == FOLLOW_PENDING else NOTIFICATION_FOLLOW,
         )
         return Response(
             {
-                'following': follow_status == Follow.ACCEPTED,
-                'requested': follow_status == Follow.PENDING,
+                'following': follow_status == FOLLOW_ACCEPTED,
+                'requested': follow_status == FOLLOW_PENDING,
             }
         )
 
     @action(detail=True, methods=['get'])
     def followers(self, request, username=None):
         target = self.get_object().user
-        rows = Follow.objects.filter(following=target, status=Follow.ACCEPTED)
+        rows = Follow.objects.filter(following=target, status=FOLLOW_ACCEPTED)
         users = [row.follower for row in rows.select_related('follower__profile')]
         return Response(UserMiniSerializer(users, many=True).data)
 
     @action(detail=True, methods=['get'])
     def following(self, request, username=None):
         target = self.get_object().user
-        rows = Follow.objects.filter(follower=target, status=Follow.ACCEPTED)
+        rows = Follow.objects.filter(follower=target, status=FOLLOW_ACCEPTED)
         users = [row.following for row in rows.select_related('following__profile')]
         return Response(UserMiniSerializer(users, many=True).data)
 
     @action(detail=False, methods=['get'])
     def follow_requests(self, request):
-        rows = Follow.objects.filter(following=request.user, status=Follow.PENDING).select_related(
+        rows = Follow.objects.filter(following=request.user, status=FOLLOW_PENDING).select_related(
             'follower__profile', 'following__profile'
         )
         return Response(FollowSerializer(rows, many=True).data)
 
     @action(detail=False, methods=['post'], url_path='follow-requests/(?P<follow_id>[0-9]+)/accept')
     def accept_request(self, request, follow_id=None):
-        row = get_object_or_404(Follow, id=follow_id, following=request.user, status=Follow.PENDING)
-        row.status = Follow.ACCEPTED
+        row = get_object_or_404(Follow, id=follow_id, following=request.user, status=FOLLOW_PENDING)
+        row.status = FOLLOW_ACCEPTED
         row.save()
-        notify(row.follower, request.user, Notification.FOLLOW_ACCEPT)
+        notify(row.follower, request.user, NOTIFICATION_FOLLOW_ACCEPT)
         return Response({'detail': 'Request accepted.'})
 
     @action(detail=False, methods=['post'], url_path='follow-requests/(?P<follow_id>[0-9]+)/reject')
     def reject_request(self, request, follow_id=None):
-        row = get_object_or_404(Follow, id=follow_id, following=request.user, status=Follow.PENDING)
+        row = get_object_or_404(Follow, id=follow_id, following=request.user, status=FOLLOW_PENDING)
         row.delete()
         return Response({'detail': 'Request removed.'})
 
@@ -112,7 +114,7 @@ class ProfileViewSet(viewsets.ModelViewSet):
         profile.save()
         # Going public accepts all pending requests automatically
         if not profile.is_private:
-            Follow.objects.filter(following=request.user, status=Follow.PENDING).update(
-                status=Follow.ACCEPTED
+            Follow.objects.filter(following=request.user, status=FOLLOW_PENDING).update(
+                status=FOLLOW_ACCEPTED
             )
         return Response({'is_private': profile.is_private})

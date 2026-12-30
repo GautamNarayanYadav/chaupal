@@ -1,7 +1,9 @@
 from django.contrib.auth.models import User
 from rest_framework import serializers
 
-from .models import Follow, Profile, can_view
+from .choices import FOLLOW_ACCEPTED, FOLLOW_PENDING
+from .helpers import can_view
+from .models import Follow, Profile
 
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -63,16 +65,16 @@ class ProfileSerializer(serializers.ModelSerializer):
         return profile.user.posts.count()
 
     def get_followers_count(self, profile):
-        return Follow.objects.filter(following=profile.user, status=Follow.ACCEPTED).count()
+        return Follow.objects.filter(following=profile.user, status=FOLLOW_ACCEPTED).count()
 
     def get_following_count(self, profile):
-        return Follow.objects.filter(follower=profile.user, status=Follow.ACCEPTED).count()
+        return Follow.objects.filter(follower=profile.user, status=FOLLOW_ACCEPTED).count()
 
     def get_is_following(self, profile):
-        return self._follow(profile, Follow.ACCEPTED)
+        return self._follow(profile, FOLLOW_ACCEPTED)
 
     def get_is_requested(self, profile):
-        return self._follow(profile, Follow.PENDING)
+        return self._follow(profile, FOLLOW_PENDING)
 
     def get_is_locked(self, profile):
         request = self.context.get('request')
