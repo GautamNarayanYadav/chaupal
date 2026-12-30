@@ -61,7 +61,7 @@ python manage.py test
 | GET | `/api/posts/<id>/liked_by/` | Who liked the post |
 | POST | `/api/posts/<id>/save/` | Save toggle |
 | GET | `/api/posts/saved/` | Saved posts |
-| GET/POST | `/api/comments/?post=<id>` | Comments |
+| GET/POST | `/api/comments/?post=<id>` | Comments with nested replies (send `parent` id to reply) |
 | GET/POST | `/api/stories/` | Stories (24 hours) |
 | GET | `/api/notifications/` | Notifications |
 | GET | `/api/notifications/unread_count/` | Unread count |

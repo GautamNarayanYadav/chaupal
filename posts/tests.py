@@ -8,8 +8,8 @@ from rest_framework.test import APIClient
 from accounts.choices import FOLLOW_ACCEPTED, FOLLOW_PENDING
 from accounts.models import Follow, Profile
 
-from .choices import NOTIFICATION_COMMENT, NOTIFICATION_FOLLOW, NOTIFICATION_LIKE
-from .models import Notification, Post, Story
+from .choices import NOTIFICATION_COMMENT, NOTIFICATION_FOLLOW, NOTIFICATION_LIKE, NOTIFICATION_REPLY
+from .models import Comment, Notification, Post, Story
 
 
 def make_user(username, private=False):
@@ -186,3 +186,70 @@ class ChaupalTests(TestCase):
         self.client.post('/api/notifications/mark_all_read/')
         res = self.client.get('/api/notifications/unread_count/')
         self.assertEqual(res.data['count'], 0)
+
+    def test_reply_nested_in_list_and_notifies_parent_author(self):
+        post = Post.objects.create(author=self.gautam, caption='photo')
+        parent = Comment.objects.create(post=post, author=self.rohit, body='Nice view')
+        self.login('gautam')
+        res = self.client.post(
+            '/api/comments/',
+            {'post': post.id, 'parent': parent.id, 'body': '@rohit thanks!'},
+            format='json',
+        )
+        self.assertEqual(res.status_code, 201)
+        self.assertEqual(res.data['parent'], parent.id)
+        self.assertTrue(
+            Notification.objects.filter(recipient=self.rohit, type=NOTIFICATION_REPLY).exists()
+        )
+        res = self.client.get(f'/api/comments/?post={post.id}')
+        self.assertEqual(res.data['count'], 1)
+        top = res.data['results'][0]
+        self.assertEqual(top['id'], parent.id)
+        self.assertEqual(len(top['replies']), 1)
+        self.assertEqual(top['replies'][0]['body'], '@rohit thanks!')
+
+    def test_reply_parent_from_other_post_is_rejected(self):
+        post = Post.objects.create(author=self.rohit, caption='one')
+        other = Post.objects.create(author=self.rohit, caption='two')
+        parent = Comment.objects.create(post=other, author=self.rohit, body='elsewhere')
+        self.login('gautam')
+        res = self.client.post(
+            '/api/comments/',
+            {'post': post.id, 'parent': parent.id, 'body': 'wrong thread'},
+            format='json',
+        )
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(Comment.objects.filter(body='wrong thread').count(), 0)
+
+    def test_reply_to_reply_attaches_to_top_comment(self):
+        post = Post.objects.create(author=self.rohit, caption='photo')
+        parent = Comment.objects.create(post=post, author=self.rohit, body='top')
+        reply = Comment.objects.create(post=post, author=self.gautam, parent=parent, body='first')
+        self.login('rohit')
+        res = self.client.post(
+            '/api/comments/',
+            {'post': post.id, 'parent': reply.id, 'body': 'second'},
+            format='json',
+        )
+        self.assertEqual(res.status_code, 201)
+        self.assertEqual(res.data['parent'], parent.id)
+        res = self.client.get(f'/api/comments/?post={post.id}')
+        self.assertEqual(len(res.data['results'][0]['replies']), 2)
+
+    def test_delete_own_reply(self):
+        post = Post.objects.create(author=self.rohit, caption='photo')
+        parent = Comment.objects.create(post=post, author=self.rohit, body='top')
+        self.login('gautam')
+        res = self.client.post(
+            '/api/comments/',
+            {'post': post.id, 'parent': parent.id, 'body': 'my reply'},
+            format='json',
+        )
+        reply_id = res.data['id']
+        self.login('rohit')
+        res = self.client.delete(f'/api/comments/{reply_id}/')
+        self.assertEqual(res.status_code, 403)
+        self.login('gautam')
+        res = self.client.delete(f'/api/comments/{reply_id}/')
+        self.assertEqual(res.status_code, 204)
+        self.assertFalse(Comment.objects.filter(id=reply_id).exists())

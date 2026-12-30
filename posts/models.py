@@ -32,6 +32,9 @@ class Like(models.Model):
 class Comment(models.Model):
     post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name='comments')
     author = models.ForeignKey(User, on_delete=models.CASCADE, related_name='comments')
+    parent = models.ForeignKey(
+        'self', on_delete=models.CASCADE, related_name='replies', blank=True, null=True
+    )
     body = models.TextField()
     created_at = models.DateTimeField(auto_now_add=True)
 

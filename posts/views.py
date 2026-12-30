@@ -13,7 +13,7 @@ from accounts.helpers import can_view
 from accounts.models import Follow
 from accounts.serializers import UserMiniSerializer
 
-from .choices import NOTIFICATION_COMMENT, NOTIFICATION_LIKE
+from .choices import NOTIFICATION_COMMENT, NOTIFICATION_LIKE, NOTIFICATION_REPLY
 from .helpers import notify, visible_posts
 from .models import Comment, Like, Notification, Post, SavedPost, Story
 from .permissions import IsAuthorOrReadOnly
@@ -111,10 +111,15 @@ class CommentViewSet(viewsets.ModelViewSet):
     serializer_class = CommentSerializer
 
     def get_queryset(self):
-        qs = Comment.objects.select_related('author__profile', 'post')
+        qs = Comment.objects.select_related('author__profile', 'post').prefetch_related(
+            'replies__author__profile'
+        )
         post_id = self.request.query_params.get('post')
         if post_id:
             qs = qs.filter(post_id=post_id)
+        if self.action == 'list':
+            # Replies come nested under their top-level comment.
+            qs = qs.filter(parent__isnull=True)
         return qs
 
     def get_permissions(self):
@@ -129,7 +134,12 @@ class CommentViewSet(viewsets.ModelViewSet):
         if not can_view(self.request.user, post.author):
             raise PermissionDenied('This account is private.')
         comment = serializer.save(author=self.request.user)
-        notify(post.author, self.request.user, NOTIFICATION_COMMENT, post)
+        if comment.parent:
+            notify(comment.parent.author, self.request.user, NOTIFICATION_REPLY, post)
+            if post.author_id != comment.parent.author_id:
+                notify(post.author, self.request.user, NOTIFICATION_COMMENT, post)
+        else:
+            notify(post.author, self.request.user, NOTIFICATION_COMMENT, post)
         return comment
 
 

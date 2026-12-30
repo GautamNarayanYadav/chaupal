@@ -11,7 +11,7 @@ class PostAdmin(admin.ModelAdmin):
 
 @admin.register(Comment)
 class CommentAdmin(admin.ModelAdmin):
-    list_display = ['id', 'author', 'post', 'created_at']
+    list_display = ['id', 'author', 'post', 'parent', 'created_at']
 
 
 admin.site.register([Like, SavedPost, Story, Notification])

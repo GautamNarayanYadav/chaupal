@@ -58,13 +58,36 @@ class PostWriteSerializer(serializers.ModelSerializer):
         return attrs
 
 
-class CommentSerializer(serializers.ModelSerializer):
+class CommentReplySerializer(serializers.ModelSerializer):
     author = UserMiniSerializer(read_only=True)
 
     class Meta:
         model = Comment
-        fields = ['id', 'post', 'author', 'body', 'created_at']
+        fields = ['id', 'post', 'author', 'parent', 'body', 'created_at']
         read_only_fields = ['author']
+
+
+class CommentSerializer(serializers.ModelSerializer):
+    author = UserMiniSerializer(read_only=True)
+    replies = CommentReplySerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Comment
+        fields = ['id', 'post', 'author', 'parent', 'body', 'created_at', 'replies']
+        read_only_fields = ['author']
+
+    def validate(self, attrs):
+        post = attrs.get('post', getattr(self.instance, 'post', None))
+        parent = attrs.get('parent', getattr(self.instance, 'parent', None))
+        if parent:
+            if post and parent.post_id != post.id:
+                raise serializers.ValidationError(
+                    {'parent': 'Reply must belong to the same post.'}
+                )
+            if parent.parent_id:
+                # Keep replies one level deep: attach to the top comment.
+                attrs['parent'] = parent.parent
+        return attrs
 
 
 class StorySerializer(serializers.ModelSerializer):

@@ -5,6 +5,10 @@
 <div id="post"><p class="muted">Loading...</p></div>
 <h3>Comments</h3>
 <div id="comments"></div>
+<div id="replying-to" class="replying-to" hidden>
+  <span id="replying-to-text"></span>
+  <button type="button" class="comment-action" onclick="cancelReply()">Cancel</button>
+</div>
 <form onsubmit="addComment(event)" class="card comment-form">
   <input id="body" placeholder="Add a comment..." required>
   <button class="btn">Post</button>
@@ -13,6 +17,51 @@
 {% endblock %}
 {% block scripts %}<script>
 const postId = location.pathname.split("/")[2];
+let meUsername = "";
+let replyTo = null;
+
+async function loadMe() {
+  if (!token()) return;
+  try {
+    const me = await api("/profiles/me/");
+    meUsername = me.username;
+  } catch (e) {}
+}
+
+function commentHtml(c, topId, isReply) {
+  const mine = meUsername && c.author.username === meUsername;
+  return `<div class="comment${isReply ? " reply" : ""}">
+    ${avatarHtml(c.author)}
+    <div class="comment-body">
+      <a href="/profile/${c.author.username}/"><b>${esc(c.author.username)}</b></a>
+      ${esc(c.body)}
+      <div class="comment-meta">
+        <span class="muted">${new Date(c.created_at).toLocaleString()}</span>
+        <button type="button" class="comment-action" data-reply="${topId}"
+          data-username="${esc(c.author.username)}">Reply</button>
+        ${mine ? `<button type="button" class="comment-action"
+          data-delete="${c.id}">Delete</button>` : ""}
+      </div>
+    </div>
+  </div>`;
+}
+
+function threadHtml(c) {
+  const replies = (c.replies || []).map(r => commentHtml(r, c.id, true)).join("");
+  return `<div class="card comment-thread">
+    ${commentHtml(c, c.id, false)}
+    ${replies ? `<div class="comment-replies">${replies}</div>` : ""}
+  </div>`;
+}
+
+async function loadComments() {
+  const data = await api("/comments/?post=" + postId);
+  const comments = data.results || data;
+  document.getElementById("comments").innerHTML = comments.length
+    ? comments.map(threadHtml).join("")
+    : '<div class="card muted">No comments yet. Be the first to comment.</div>';
+}
+
 async function loadPost() {
   let post;
   try {
@@ -25,15 +74,10 @@ async function loadPost() {
   document.getElementById("back-link").innerHTML =
     `<a href="/profile/${post.author.username}/">← Back to ${esc(post.author.username)}</a>`;
   document.getElementById("post").innerHTML = postHtml(post, "post-full");
-  const data = await api("/comments/?post=" + postId);
-  const comments = data.results || data;
-  document.getElementById("comments").innerHTML = comments.length ? comments.map(c =>
-    `<div class="card comment">${avatarHtml(c.author)}
-     <div class="comment-body"><a href="/profile/${c.author.username}/"><b>${esc(c.author.username)}</b></a>
-     ${esc(c.body)}</div></div>`).join("")
-    : '<div class="card muted">No comments yet. Be the first to comment.</div>';
+  await loadComments();
   loadMorePosts(post.author.username);
 }
+
 async function loadMorePosts(username) {
   try {
     const data = await api("/posts/?author=" + encodeURIComponent(username));
@@ -46,12 +90,51 @@ async function loadMorePosts(username) {
     document.getElementById("more-posts").innerHTML = "";
   }
 }
+
+function startReply(topId, username) {
+  replyTo = {id: topId, username: username};
+  document.getElementById("replying-to-text").textContent = "Replying to @" + username;
+  document.getElementById("replying-to").hidden = false;
+  const input = document.getElementById("body");
+  input.placeholder = "Reply to @" + username + "...";
+  if (!input.value.trim()) input.value = "@" + username + " ";
+  input.focus();
+  input.scrollIntoView({behavior: "smooth", block: "center"});
+}
+
+function cancelReply() {
+  replyTo = null;
+  document.getElementById("replying-to").hidden = true;
+  document.getElementById("body").placeholder = "Add a comment...";
+}
+
+async function deleteComment(id) {
+  if (!confirm("Delete this comment?")) return;
+  await api("/comments/" + id + "/", {method: "DELETE"});
+  loadComments();
+}
+
+document.getElementById("comments").addEventListener("click", function (e) {
+  const replyBtn = e.target.closest("[data-reply]");
+  if (replyBtn) {
+    startReply(Number(replyBtn.dataset.reply), replyBtn.dataset.username);
+    return;
+  }
+  const deleteBtn = e.target.closest("[data-delete]");
+  if (deleteBtn) deleteComment(Number(deleteBtn.dataset.delete));
+});
+
 async function addComment(e) {
   e.preventDefault();
-  await api("/comments/", {method:"POST", body:{
-    post: postId, body: document.getElementById("body").value}});
-  document.getElementById("body").value = "";
-  loadPost();
+  const input = document.getElementById("body");
+  const payload = {post: postId, body: input.value.trim()};
+  if (!payload.body) return;
+  if (replyTo) payload.parent = replyTo.id;
+  await api("/comments/", {method: "POST", body: payload});
+  input.value = "";
+  cancelReply();
+  loadComments();
 }
-loadPost();
+
+loadMe().then(loadPost);
 </script>{% endblock %}
