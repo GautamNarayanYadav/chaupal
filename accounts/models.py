@@ -1,9 +1,9 @@
-from django.conf import settings
+from django.contrib.auth.models import User
 from django.db import models
 
 
 class Profile(models.Model):
-    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='profile')
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
     bio = models.CharField(max_length=200, blank=True)
     avatar = models.ImageField(upload_to='avatars/', blank=True, null=True)
     is_private = models.BooleanField(default=False)
@@ -17,12 +17,8 @@ class Follow(models.Model):
     PENDING = 'pending'
     STATUS_CHOICES = [(ACCEPTED, 'Accepted'), (PENDING, 'Pending')]
 
-    follower = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='following_set'
-    )
-    following = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='follower_set'
-    )
+    follower = models.ForeignKey(User, on_delete=models.CASCADE, related_name='following_set')
+    following = models.ForeignKey(User, on_delete=models.CASCADE, related_name='follower_set')
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=ACCEPTED)
     created_at = models.DateTimeField(auto_now_add=True)
 
