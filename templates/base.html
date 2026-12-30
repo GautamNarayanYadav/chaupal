@@ -38,7 +38,7 @@
 
 <script src="{% static 'js/api.js' %}"></script>
 <script>
-  // Apni profile ka link username se banta hai
+  // Build the profile link from the logged-in username
   if (token()) {
     api("/profiles/me/").then(me => {
       const url = "/profile/" + me.username + "/";

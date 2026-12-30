@@ -14,7 +14,7 @@ async function loadFeed() {
   const posts = data.results || data;
   document.getElementById("feed").innerHTML = posts.length
     ? posts.map(postHtml).join("")
-    : '<div class="card">Abhi feed khali hai. Explore se logo ko follow karo.</div>';
+    : '<div class="card">Your feed is empty. Follow people from Explore.</div>';
 }
 loadFeed();
 </script>{% endblock %}

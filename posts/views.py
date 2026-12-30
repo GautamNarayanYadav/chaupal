@@ -23,128 +23,118 @@ from .serializers import (
 
 
 def visible_posts(user):
-    """Public posts + apne + accepted-follow wale private accounts ke posts."""
+    '''Public posts, your own posts, and posts from private accounts you follow.'''
     public = Q(author__profile__is_private=False)
     if not user.is_authenticated:
         return Post.objects.filter(public)
-    followed = Follow.objects.filter(
-        follower=user, status=Follow.ACCEPTED
-    ).values_list("following_id", flat=True)
-    return Post.objects.filter(
-        public | Q(author=user) | Q(author_id__in=followed)
+    followed = Follow.objects.filter(follower=user, status=Follow.ACCEPTED).values_list(
+        'following_id', flat=True
     )
+    return Post.objects.filter(public | Q(author=user) | Q(author_id__in=followed))
 
 
 class PostViewSet(viewsets.ModelViewSet):
-    search_fields = ["caption", "author__username"]
-    ordering_fields = ["created_at"]
+    search_fields = ['caption', 'author__username']
+    ordering_fields = ['created_at']
 
     def get_queryset(self):
-        qs = visible_posts(self.request.user).select_related(
-            "author__profile"
-        ).prefetch_related("likes", "comments", "saved_by")
-        author = self.request.query_params.get("author")
+        qs = (
+            visible_posts(self.request.user)
+            .select_related('author__profile')
+            .prefetch_related('likes', 'comments', 'saved_by')
+        )
+        author = self.request.query_params.get('author')
         if author:
             qs = qs.filter(author__username=author)
         return qs.distinct()
 
     def get_serializer_class(self):
-        if self.action in ("create", "update", "partial_update"):
+        if self.action in ('create', 'update', 'partial_update'):
             return PostWriteSerializer
         return PostSerializer
 
     def get_permissions(self):
-        if self.action in ("list", "retrieve", "explore", "liked_by"):
+        if self.action in ('list', 'retrieve', 'explore', 'liked_by'):
             return [AllowAny()]
-        if self.action in ("update", "partial_update", "destroy"):
+        if self.action in ('update', 'partial_update', 'destroy'):
             return [IsAuthenticated(), IsAuthorOrReadOnly()]
         return [IsAuthenticated()]
 
     def perform_create(self, serializer):
         serializer.save(author=self.request.user)
 
-    @action(detail=False, methods=["get"])
+    @action(detail=False, methods=['get'])
     def feed(self, request):
-        followed = Follow.objects.filter(
-            follower=request.user, status=Follow.ACCEPTED
-        ).values_list("following_id", flat=True)
-        posts = Post.objects.filter(
-            Q(author=request.user) | Q(author_id__in=followed)
-        ).select_related("author__profile")
-        page = self.paginate_queryset(posts)
-        return self.get_paginated_response(
-            PostSerializer(page, many=True, context={"request": request}).data
+        followed = Follow.objects.filter(follower=request.user, status=Follow.ACCEPTED).values_list(
+            'following_id', flat=True
         )
+        posts = Post.objects.filter(Q(author=request.user) | Q(author_id__in=followed)).select_related(
+            'author__profile'
+        )
+        page = self.paginate_queryset(posts)
+        return self.get_paginated_response(PostSerializer(page, many=True, context={'request': request}).data)
 
-    @action(detail=False, methods=["get"])
+    @action(detail=False, methods=['get'])
     def explore(self, request):
-        posts = Post.objects.filter(
-            author__profile__is_private=False
-        ).select_related("author__profile")
+        posts = Post.objects.filter(author__profile__is_private=False).select_related('author__profile')
         if request.user.is_authenticated:
             posts = posts.exclude(author=request.user)
         page = self.paginate_queryset(posts)
-        return self.get_paginated_response(
-            PostSerializer(page, many=True, context={"request": request}).data
-        )
+        return self.get_paginated_response(PostSerializer(page, many=True, context={'request': request}).data)
 
-    @action(detail=True, methods=["post"])
+    @action(detail=True, methods=['post'])
     def like(self, request, pk=None):
         post = self.get_object()
         like, created = Like.objects.get_or_create(post=post, user=request.user)
         if not created:
             like.delete()
-            return Response({"liked": False, "likes_count": post.likes.count()})
+            return Response({'liked': False, 'likes_count': post.likes.count()})
         notify(post.author, request.user, Notification.LIKE, post)
-        return Response({"liked": True, "likes_count": post.likes.count()})
+        return Response({'liked': True, 'likes_count': post.likes.count()})
 
-    @action(detail=True, methods=["get"])
+    @action(detail=True, methods=['get'])
     def liked_by(self, request, pk=None):
         post = self.get_object()
-        users = [like.user for like in post.likes.select_related("user__profile")]
+        users = [like.user for like in post.likes.select_related('user__profile')]
         return Response(UserMiniSerializer(users, many=True).data)
 
-    @action(detail=True, methods=["post"])
+    @action(detail=True, methods=['post'])
     def save(self, request, pk=None):
         post = self.get_object()
-        saved, created = SavedPost.objects.get_or_create(
-            post=post, user=request.user
-        )
+        saved, created = SavedPost.objects.get_or_create(post=post, user=request.user)
         if not created:
             saved.delete()
-            return Response({"saved": False})
-        return Response({"saved": True})
+            return Response({'saved': False})
+        return Response({'saved': True})
 
-    @action(detail=False, methods=["get"])
+    @action(detail=False, methods=['get'])
     def saved(self, request):
         posts = Post.objects.filter(saved_by__user=request.user)
         page = self.paginate_queryset(posts)
-        return self.get_paginated_response(
-            PostSerializer(page, many=True, context={"request": request}).data
-        )
+        return self.get_paginated_response(PostSerializer(page, many=True, context={'request': request}).data)
 
 
 class CommentViewSet(viewsets.ModelViewSet):
     serializer_class = CommentSerializer
 
     def get_queryset(self):
-        qs = Comment.objects.select_related("author__profile", "post")
-        post_id = self.request.query_params.get("post")
+        qs = Comment.objects.select_related('author__profile', 'post')
+        post_id = self.request.query_params.get('post')
         if post_id:
             qs = qs.filter(post_id=post_id)
         return qs
 
     def get_permissions(self):
-        if self.action in ("list", "retrieve"):
+        if self.action in ('list', 'retrieve'):
             return [AllowAny()]
-        if self.action in ("update", "partial_update", "destroy"):
+        if self.action in ('update', 'partial_update', 'destroy'):
             return [IsAuthenticated(), IsAuthorOrReadOnly()]
         return [IsAuthenticated()]
 
     def perform_create(self, serializer):
-        post = serializer.validated_data["post"]
+        post = serializer.validated_data['post']
         if not can_view(self.request.user, post.author):
-            raise PermissionDenied("Ye account private hai.")
+            raise PermissionDenied('This account is private.')
         comment = serializer.save(author=self.request.user)
         notify(post.author, self.request.user, Notification.COMMENT, post)
         return comment
@@ -155,25 +145,21 @@ class StoryViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         since = timezone.now() - timedelta(hours=24)
-        qs = Story.objects.filter(created_at__gt=since).select_related(
-            "author__profile"
-        )
+        qs = Story.objects.filter(created_at__gt=since).select_related('author__profile')
         user = self.request.user
         if not user.is_authenticated:
             return qs.filter(author__profile__is_private=False)
-        followed = Follow.objects.filter(
-            follower=user, status=Follow.ACCEPTED
-        ).values_list("following_id", flat=True)
+        followed = Follow.objects.filter(follower=user, status=Follow.ACCEPTED).values_list(
+            'following_id', flat=True
+        )
         return qs.filter(
-            Q(author__profile__is_private=False)
-            | Q(author=user)
-            | Q(author_id__in=followed)
+            Q(author__profile__is_private=False) | Q(author=user) | Q(author_id__in=followed)
         ).distinct()
 
     def get_permissions(self):
-        if self.action in ("list", "retrieve"):
+        if self.action in ('list', 'retrieve'):
             return [AllowAny()]
-        if self.action in ("update", "partial_update", "destroy"):
+        if self.action in ('update', 'partial_update', 'destroy'):
             return [IsAuthenticated(), IsAuthorOrReadOnly()]
         return [IsAuthenticated()]
 
@@ -186,22 +172,22 @@ class NotificationViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        return Notification.objects.filter(
-            recipient=self.request.user
-        ).select_related("actor__profile", "post")
+        return Notification.objects.filter(recipient=self.request.user).select_related(
+            'actor__profile', 'post'
+        )
 
-    @action(detail=True, methods=["post"])
+    @action(detail=True, methods=['post'])
     def mark_read(self, request, pk=None):
         note = self.get_object()
         note.is_read = True
         note.save()
-        return Response({"is_read": True})
+        return Response({'is_read': True})
 
-    @action(detail=False, methods=["post"])
+    @action(detail=False, methods=['post'])
     def mark_all_read(self, request):
         self.get_queryset().update(is_read=True)
-        return Response({"detail": "Sab read ho gaya."})
+        return Response({'detail': 'All notifications marked as read.'})
 
-    @action(detail=False, methods=["get"])
+    @action(detail=False, methods=['get'])
     def unread_count(self, request):
-        return Response({"count": self.get_queryset().filter(is_read=False).count()})
+        return Response({'count': self.get_queryset().filter(is_read=False).count()})

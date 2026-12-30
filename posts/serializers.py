@@ -15,8 +15,15 @@ class PostSerializer(serializers.ModelSerializer):
     class Meta:
         model = Post
         fields = [
-            "id", "author", "image", "caption", "created_at",
-            "likes_count", "comments_count", "is_liked", "is_saved",
+            'id',
+            'author',
+            'image',
+            'caption',
+            'created_at',
+            'likes_count',
+            'comments_count',
+            'is_liked',
+            'is_saved',
         ]
 
     def get_likes_count(self, post):
@@ -26,7 +33,7 @@ class PostSerializer(serializers.ModelSerializer):
         return post.comments.count()
 
     def _mine(self, related):
-        request = self.context.get("request")
+        request = self.context.get('request')
         if not request or not request.user.is_authenticated:
             return False
         return related.filter(user=request.user).exists()
@@ -41,7 +48,7 @@ class PostSerializer(serializers.ModelSerializer):
 class PostWriteSerializer(serializers.ModelSerializer):
     class Meta:
         model = Post
-        fields = ["id", "image", "caption"]
+        fields = ['id', 'image', 'caption']
 
 
 class CommentSerializer(serializers.ModelSerializer):
@@ -49,8 +56,8 @@ class CommentSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Comment
-        fields = ["id", "post", "author", "body", "created_at"]
-        read_only_fields = ["author"]
+        fields = ['id', 'post', 'author', 'body', 'created_at']
+        read_only_fields = ['author']
 
 
 class StorySerializer(serializers.ModelSerializer):
@@ -58,8 +65,8 @@ class StorySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Story
-        fields = ["id", "author", "image", "text", "created_at"]
-        read_only_fields = ["author"]
+        fields = ['id', 'author', 'image', 'text', 'created_at']
+        read_only_fields = ['author']
 
 
 class NotificationSerializer(serializers.ModelSerializer):
@@ -67,4 +74,4 @@ class NotificationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Notification
-        fields = ["id", "actor", "type", "post", "is_read", "created_at"]
+        fields = ['id', 'actor', 'type', 'post', 'is_read', 'created_at']

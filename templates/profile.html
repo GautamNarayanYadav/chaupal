@@ -14,7 +14,7 @@ async function loadProfile() {
   let button = "";
   if (mine) {
     button = `<button class="btn ghost" onclick="togglePrivate()">
-      ${p.is_private ? "🔒 Private account" : "🌍 Public account"} - badlo</button>`;
+      ${p.is_private ? "🔒 Private account" : "🌍 Public account"} - tap to change</button>`;
   } else if (p.is_following) {
     button = `<button class="btn ghost" onclick="follow()">Following</button>`;
   } else if (p.is_requested) {
@@ -34,7 +34,7 @@ async function loadProfile() {
     </div>${button}</div>`;
   if (p.is_locked) {
     document.getElementById("posts").innerHTML =
-      '<div class="card">🔒 Ye account private hai. Post dekhne ke liye follow request bhejo.</div>';
+      '<div class="card">🔒 This account is private. Send a follow request to see posts.</div>';
     return;
   }
   const data = await api("/posts/?author=" + username);

@@ -6,9 +6,9 @@
 <div id="list"><p class="muted">Loading...</p></div>
 {% endblock %}
 {% block scripts %}<script>
-const words = {like:"ne tumhara post like kiya", comment:"ne comment kiya",
-  follow:"ne tumhe follow kiya", follow_request:"ne follow request bheji",
-  follow_accept:"ne tumhari request accept ki"};
+const words = {like:"liked your post", comment:"commented on your post",
+  follow:"started following you", follow_request:"sent you a follow request",
+  follow_accept:"accepted your follow request"};
 async function loadAll() {
   const reqs = await api("/profiles/follow_requests/");
   document.getElementById("requests").innerHTML = reqs.map(r =>
@@ -22,7 +22,7 @@ async function loadAll() {
     `<div class="card post-head">${avatarHtml(n.actor)}
      <div><a href="/profile/${n.actor.username}/"><b>${esc(n.actor.username)}</b></a>
      ${words[n.type] || n.type}<div class="muted">${new Date(n.created_at).toLocaleString()}</div></div></div>`
-  ).join("") : '<div class="card">Koi notification nahi hai.</div>';
+  ).join("") : '<div class="card">No notifications yet.</div>';
   api("/notifications/mark_all_read/", {method:"POST"});
 }
 async function answer(id, what) {

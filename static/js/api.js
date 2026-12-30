@@ -1,4 +1,4 @@
-// Chhota sa helper: har page isi se API call karta hai.
+// Small helper: every page calls the API through this.
 const API = "/api";
 
 function token() {

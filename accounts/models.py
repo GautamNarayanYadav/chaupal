@@ -3,11 +3,9 @@ from django.db import models
 
 
 class Profile(models.Model):
-    user = models.OneToOneField(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile"
-    )
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='profile')
     bio = models.CharField(max_length=200, blank=True)
-    avatar = models.ImageField(upload_to="avatars/", blank=True, null=True)
+    avatar = models.ImageField(upload_to='avatars/', blank=True, null=True)
     is_private = models.BooleanField(default=False)
 
     def __str__(self):
@@ -15,35 +13,33 @@ class Profile(models.Model):
 
 
 class Follow(models.Model):
-    ACCEPTED = "accepted"
-    PENDING = "pending"
-    STATUS_CHOICES = [(ACCEPTED, "Accepted"), (PENDING, "Pending")]
+    ACCEPTED = 'accepted'
+    PENDING = 'pending'
+    STATUS_CHOICES = [(ACCEPTED, 'Accepted'), (PENDING, 'Pending')]
 
     follower = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="following_set"
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='following_set'
     )
     following = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="follower_set"
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='follower_set'
     )
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=ACCEPTED)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        unique_together = ("follower", "following")
-        ordering = ["-created_at"]
+        unique_together = ('follower', 'following')
+        ordering = ['-created_at']
 
     def __str__(self):
-        return f"{self.follower} -> {self.following} ({self.status})"
+        return f'{self.follower} -> {self.following} ({self.status})'
 
 
 def can_view(user, target):
-    """Private account sirf khud ko aur accepted followers ko dikhta hai."""
+    '''A private account is visible only to its owner and accepted followers.'''
     if not target.profile.is_private:
         return True
     if not user.is_authenticated:
         return False
     if user == target:
         return True
-    return Follow.objects.filter(
-        follower=user, following=target, status=Follow.ACCEPTED
-    ).exists()
+    return Follow.objects.filter(follower=user, following=target, status=Follow.ACCEPTED).exists()
