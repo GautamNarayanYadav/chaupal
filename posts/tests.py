@@ -65,6 +65,28 @@ class ChaupalTests(TestCase):
         res = self.client.get('/api/posts/')
         self.assertEqual(res.data['count'], 1)
 
+    def test_text_only_post_without_photo(self):
+        self.login('gautam')
+        res = self.client.post('/api/posts/', {'caption': 'Only text, no photo'}, format='json')
+        self.assertEqual(res.status_code, 201)
+        self.assertFalse(res.data['image'])
+        self.assertEqual(res.data['caption'], 'Only text, no photo')
+
+    def test_empty_post_is_rejected(self):
+        self.login('gautam')
+        res = self.client.post('/api/posts/', {'caption': '   '}, format='json')
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(Post.objects.count(), 0)
+
+    def test_author_posts_list_for_more_posts(self):
+        Post.objects.create(author=self.rohit, caption='first')
+        Post.objects.create(author=self.rohit, caption='second')
+        Post.objects.create(author=self.gautam, caption='mine')
+        self.login('gautam')
+        res = self.client.get('/api/posts/?author=rohit')
+        captions = [p['caption'] for p in res.data['results']]
+        self.assertEqual(sorted(captions), ['first', 'second'])
+
     def test_cannot_edit_others_post(self):
         post = Post.objects.create(author=self.rohit, caption='rohit post')
         self.login('gautam')

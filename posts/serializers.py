@@ -50,6 +50,13 @@ class PostWriteSerializer(serializers.ModelSerializer):
         model = Post
         fields = ['id', 'image', 'caption']
 
+    def validate(self, attrs):
+        image = attrs.get('image', getattr(self.instance, 'image', None))
+        caption = attrs.get('caption', getattr(self.instance, 'caption', ''))
+        if not image and not (caption or '').strip():
+            raise serializers.ValidationError('Add a photo or write something.')
+        return attrs
+
 
 class CommentSerializer(serializers.ModelSerializer):
     author = UserMiniSerializer(read_only=True)

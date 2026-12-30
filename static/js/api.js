@@ -33,9 +33,10 @@ function avatarHtml(user) {
   return `<div class="avatar">${letter}</div>`;
 }
 
-function postHtml(post) {
+function postHtml(post, extraClass = "") {
   const img = post.image ? `<img class="post-img" src="${post.image}" alt="Post photo">` : "";
-  return `<article class="card">
+  const textClass = post.image ? "" : " text-post";
+  return `<article class="card ${extraClass}${textClass}">
     <div class="post-head">${avatarHtml(post.author)}
       <div><a href="/profile/${post.author.username}/"><b>${esc(post.author.username)}</b></a>
       <div class="muted">${new Date(post.created_at).toLocaleString()}</div></div>

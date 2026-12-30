@@ -4,8 +4,11 @@
 <h2>New post</h2>
 <div class="card">
   <form onsubmit="createPost(event)">
-    <label>Photo</label><input id="image" type="file" accept="image/*">
-    <label>Caption</label><textarea id="caption" rows="4" placeholder="Write something..."></textarea>
+    <label>Photo (optional)</label><input id="image" type="file" accept="image/*">
+    <p class="muted form-note">Photo optional — text only post also works.</p>
+    <label>Caption / Text</label>
+    <textarea id="caption" rows="4" placeholder="Write something..."></textarea>
+    <p id="post-error" class="form-error"></p>
     <button class="btn">Post</button>
   </form>
 </div>
@@ -20,12 +23,24 @@
 {% block scripts %}<script>
 async function createPost(e) {
   e.preventDefault();
-  const form = new FormData();
-  form.append("caption", document.getElementById("caption").value);
+  const caption = document.getElementById("caption").value.trim();
   const file = document.getElementById("image").files[0];
+  const error = document.getElementById("post-error");
+  if (!file && !caption) {
+    error.textContent = "Add a photo or write something.";
+    return;
+  }
+  error.textContent = "";
+  const form = new FormData();
+  form.append("caption", caption);
   if (file) form.append("image", file);
-  await api("/posts/", {method:"POST", body:form});
-  location.href = "/";
+  try {
+    await api("/posts/", {method:"POST", body:form});
+    location.href = "/";
+  } catch (err) {
+    const message = err.non_field_errors || err.detail || "Could not post. Please try again.";
+    error.textContent = Array.isArray(message) ? message[0] : message;
+  }
 }
 async function createStory(e) {
   e.preventDefault();
