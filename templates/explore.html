@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Explore - Chaupal{% endblock %}
+{% block content %}
+<h2>Explore</h2>
+<input id="search" placeholder="User ya post search karo..." oninput="searchAll(this.value)">
+<div id="users"></div>
+<div id="posts"><p class="muted">Loading...</p></div>
+{% endblock %}
+{% block scripts %}<script>
+async function loadExplore() {
+  const data = await api("/posts/explore/");
+  const posts = data.results || data;
+  document.getElementById("posts").innerHTML = posts.map(postHtml).join("");
+}
+async function searchAll(q) {
+  if (!q) { document.getElementById("users").innerHTML = ""; return loadExplore(); }
+  const data = await api("/profiles/?search=" + encodeURIComponent(q));
+  const users = data.results || data;
+  document.getElementById("users").innerHTML = users.map(u =>
+    `<div class="card post-head">${avatarHtml({username:u.username,avatar:u.avatar})}
+     <a href="/profile/${u.username}/"><b>${esc(u.username)}</b></a>
+     <span class="muted">${esc(u.bio)}</span></div>`).join("");
+}
+loadExplore();
+</script>{% endblock %}

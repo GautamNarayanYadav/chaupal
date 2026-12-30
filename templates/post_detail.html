@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Post - Chaupal{% endblock %}
+{% block content %}
+<div id="post"><p class="muted">Loading...</p></div>
+<h3>Comments</h3>
+<div id="comments"></div>
+<form onsubmit="addComment(event)" class="card">
+  <input id="body" placeholder="Comment likho..." required>
+  <button class="btn">Comment karo</button>
+</form>
+{% endblock %}
+{% block scripts %}<script>
+const postId = location.pathname.split("/")[2];
+async function loadPost() {
+  const post = await api("/posts/" + postId + "/");
+  document.getElementById("post").innerHTML = postHtml(post);
+  const data = await api("/comments/?post=" + postId);
+  const comments = data.results || data;
+  document.getElementById("comments").innerHTML = comments.map(c =>
+    `<div class="card post-head">${avatarHtml(c.author)}
+     <div><a href="/profile/${c.author.username}/"><b>${esc(c.author.username)}</b></a>
+     ${esc(c.body)}</div></div>`).join("");
+}
+async function addComment(e) {
+  e.preventDefault();
+  await api("/comments/", {method:"POST", body:{
+    post: postId, body: document.getElementById("body").value}});
+  document.getElementById("body").value = "";
+  loadPost();
+}
+loadPost();
+</script>{% endblock %}

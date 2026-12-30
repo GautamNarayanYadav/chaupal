@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Profile - Chaupal{% endblock %}
+{% block content %}
+<div id="profile"><p class="muted">Loading...</p></div>
+<div id="posts"></div>
+{% endblock %}
+{% block scripts %}<script>
+const username = location.pathname.split("/")[2];
+let me = null;
+async function loadProfile() {
+  try { me = await api("/profiles/me/"); } catch (e) {}
+  const p = await api("/profiles/" + username + "/");
+  const mine = me && me.username === p.username;
+  let button = "";
+  if (mine) {
+    button = `<button class="btn ghost" onclick="togglePrivate()">
+      ${p.is_private ? "🔒 Private account" : "🌍 Public account"} - badlo</button>`;
+  } else if (p.is_following) {
+    button = `<button class="btn ghost" onclick="follow()">Following</button>`;
+  } else if (p.is_requested) {
+    button = `<button class="btn ghost" onclick="follow()">Requested</button>`;
+  } else {
+    button = `<button class="btn" onclick="follow()">Follow</button>`;
+  }
+  document.getElementById("profile").innerHTML = `<div class="card">
+    <div class="post-head">${avatarHtml({username:p.username, avatar:p.avatar})}
+      <div><h2 style="margin:0">${esc(p.username)}</h2>
+      <div class="muted">${esc(p.first_name || "")}</div></div></div>
+    <p>${esc(p.bio)}</p>
+    <div class="counts">
+      <div><b>${p.posts_count}</b>posts</div>
+      <div><b>${p.followers_count}</b>followers</div>
+      <div><b>${p.following_count}</b>following</div>
+    </div>${button}</div>`;
+  if (p.is_locked) {
+    document.getElementById("posts").innerHTML =
+      '<div class="card">🔒 Ye account private hai. Post dekhne ke liye follow request bhejo.</div>';
+    return;
+  }
+  const data = await api("/posts/?author=" + username);
+  const posts = data.results || data;
+  document.getElementById("posts").innerHTML = '<div class="grid">' + posts.map(post =>
+    `<div onclick="location.href='/post/${post.id}/'">${post.image
+      ? `<img src="${post.image}">` : esc(post.caption)}</div>`).join("") + "</div>";
+}
+async function follow() {
+  await api(`/profiles/${username}/follow/`, {method:"POST"});
+  loadProfile();
+}
+async function togglePrivate() {
+  await api("/profiles/toggle_private/", {method:"POST"});
+  loadProfile();
+}
+loadProfile();
+</script>{% endblock %}

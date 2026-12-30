@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stories" id="stories"></div>
+<div id="feed"><p class="muted">Loading...</p></div>
+{% endblock %}
+{% block scripts %}<script>
+async function loadFeed() {
+  const stories = await api("/stories/");
+  const list = stories.results || stories;
+  document.getElementById("stories").innerHTML = list.map(s =>
+    `<div class="story">${avatarHtml(s.author)}<div>${esc(s.author.username)}</div></div>`
+  ).join("");
+  const data = await api("/posts/feed/");
+  const posts = data.results || data;
+  document.getElementById("feed").innerHTML = posts.length
+    ? posts.map(postHtml).join("")
+    : '<div class="card">Abhi feed khali hai. Explore se logo ko follow karo.</div>';
+}
+loadFeed();
+</script>{% endblock %}

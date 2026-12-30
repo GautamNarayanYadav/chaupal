@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Notifications - Chaupal{% endblock %}
+{% block content %}
+<h2>Notifications</h2>
+<div id="requests"></div>
+<div id="list"><p class="muted">Loading...</p></div>
+{% endblock %}
+{% block scripts %}<script>
+const words = {like:"ne tumhara post like kiya", comment:"ne comment kiya",
+  follow:"ne tumhe follow kiya", follow_request:"ne follow request bheji",
+  follow_accept:"ne tumhari request accept ki"};
+async function loadAll() {
+  const reqs = await api("/profiles/follow_requests/");
+  document.getElementById("requests").innerHTML = reqs.map(r =>
+    `<div class="card post-head">${avatarHtml(r.follower)}
+     <b>${esc(r.follower.username)}</b><span class="muted">follow request</span>
+     <button class="btn" onclick="answer(${r.id},'accept')">Accept</button>
+     <button class="btn ghost" onclick="answer(${r.id},'reject')">Delete</button></div>`).join("");
+  const data = await api("/notifications/");
+  const notes = data.results || data;
+  document.getElementById("list").innerHTML = notes.length ? notes.map(n =>
+    `<div class="card post-head">${avatarHtml(n.actor)}
+     <div><a href="/profile/${n.actor.username}/"><b>${esc(n.actor.username)}</b></a>
+     ${words[n.type] || n.type}<div class="muted">${new Date(n.created_at).toLocaleString()}</div></div></div>`
+  ).join("") : '<div class="card">Koi notification nahi hai.</div>';
+  api("/notifications/mark_all_read/", {method:"POST"});
+}
+async function answer(id, what) {
+  await api(`/profiles/follow-requests/${id}/${what}/`, {method:"POST"});
+  loadAll();
+}
+loadAll();
+</script>{% endblock %}

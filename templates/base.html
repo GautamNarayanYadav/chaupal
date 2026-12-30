@@ -1,0 +1,52 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Chaupal{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="logo">Chau<span>pal</span></div>
+    <nav class="nav">
+      <a href="/">🏠 Home</a>
+      <a href="/explore/">🔍 Explore</a>
+      <a href="/create/">➕ New Post</a>
+      <a href="/notifications/">🔔 Notifications</a>
+      <a href="#" id="my-profile-link">👤 My Profile</a>
+      <a href="#" onclick="logout();return false;">🚪 Logout</a>
+    </nav>
+    <button class="btn ghost theme-btn" onclick="toggleTheme()">🌙 Dark / ☀️ Light</button>
+  </aside>
+
+  <main class="main">
+    <div class="mobile-top">
+      <div class="logo" style="margin:0">Chau<span>pal</span></div>
+      <button class="btn ghost" onclick="toggleTheme()">🌙/☀️</button>
+    </div>
+    {% block content %}{% endblock %}
+  </main>
+</div>
+
+<nav class="bottom-nav">
+  <a href="/">🏠</a><a href="/explore/">🔍</a><a href="/create/">➕</a>
+  <a href="/notifications/">🔔</a><a href="#" id="my-profile-link-m">👤</a>
+</nav>
+
+<script src="{% static 'js/api.js' %}"></script>
+<script>
+  // Apni profile ka link username se banta hai
+  if (token()) {
+    api("/profiles/me/").then(me => {
+      const url = "/profile/" + me.username + "/";
+      document.getElementById("my-profile-link").href = url;
+      document.getElementById("my-profile-link-m").href = url;
+    }).catch(() => {});
+  }
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

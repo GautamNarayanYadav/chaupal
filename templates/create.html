@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}New Post - Chaupal{% endblock %}
+{% block content %}
+<h2>Naya post</h2>
+<div class="card">
+  <form onsubmit="createPost(event)">
+    <label>Photo</label><input id="image" type="file" accept="image/*">
+    <label>Caption</label><textarea id="caption" rows="4" placeholder="Kuch likho..."></textarea>
+    <button class="btn">Post karo</button>
+  </form>
+</div>
+<div class="card">
+  <h3>Story lagao (24 ghante)</h3>
+  <form onsubmit="createStory(event)">
+    <input id="story-text" placeholder="Story text...">
+    <button class="btn ghost">Story post karo</button>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}<script>
+async function createPost(e) {
+  e.preventDefault();
+  const form = new FormData();
+  form.append("caption", document.getElementById("caption").value);
+  const file = document.getElementById("image").files[0];
+  if (file) form.append("image", file);
+  await api("/posts/", {method:"POST", body:form});
+  location.href = "/";
+}
+async function createStory(e) {
+  e.preventDefault();
+  await api("/stories/", {method:"POST", body:{text:document.getElementById("story-text").value}});
+  location.href = "/";
+}
+</script>{% endblock %}
