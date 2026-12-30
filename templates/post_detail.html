@@ -4,22 +4,29 @@
 <div id="post"><p class="muted">Loading...</p></div>
 <h3>Comments</h3>
 <div id="comments"></div>
-<form onsubmit="addComment(event)" class="card">
-  <input id="body" placeholder="Write a comment..." required>
-  <button class="btn">Comment</button>
+<form onsubmit="addComment(event)" class="card comment-form">
+  <input id="body" placeholder="Add a comment..." required>
+  <button class="btn">Post</button>
 </form>
 {% endblock %}
 {% block scripts %}<script>
 const postId = location.pathname.split("/")[2];
 async function loadPost() {
-  const post = await api("/posts/" + postId + "/");
-  document.getElementById("post").innerHTML = postHtml(post);
+  try {
+    const post = await api("/posts/" + postId + "/");
+    document.getElementById("post").innerHTML = postHtml(post);
+  } catch (e) {
+    document.getElementById("post").innerHTML =
+      '<div class="card">This post is not available. It may be from a private account.</div>';
+    return;
+  }
   const data = await api("/comments/?post=" + postId);
   const comments = data.results || data;
-  document.getElementById("comments").innerHTML = comments.map(c =>
-    `<div class="card post-head">${avatarHtml(c.author)}
-     <div><a href="/profile/${c.author.username}/"><b>${esc(c.author.username)}</b></a>
-     ${esc(c.body)}</div></div>`).join("");
+  document.getElementById("comments").innerHTML = comments.length ? comments.map(c =>
+    `<div class="card comment">${avatarHtml(c.author)}
+     <div class="comment-body"><a href="/profile/${c.author.username}/"><b>${esc(c.author.username)}</b></a>
+     ${esc(c.body)}</div></div>`).join("")
+    : '<div class="card muted">No comments yet. Be the first to comment.</div>';
 }
 async function addComment(e) {
   e.preventDefault();

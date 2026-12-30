@@ -34,13 +34,13 @@ function avatarHtml(user) {
 }
 
 function postHtml(post) {
-  const img = post.image ? `<img class="post-img" src="${post.image}">` : "";
+  const img = post.image ? `<img class="post-img" src="${post.image}" alt="Post photo">` : "";
   return `<article class="card">
     <div class="post-head">${avatarHtml(post.author)}
       <div><a href="/profile/${post.author.username}/"><b>${esc(post.author.username)}</b></a>
       <div class="muted">${new Date(post.created_at).toLocaleString()}</div></div>
     </div>
-    ${img}<p>${esc(post.caption)}</p>
+    ${img}${post.caption ? `<p class="caption"><b>${esc(post.author.username)}</b> ${esc(post.caption)}</p>` : ""}
     <div class="actions">
       <button onclick="toggleLike(${post.id}, this)">${post.is_liked ? "❤️" : "🤍"} ${post.likes_count}</button>
       <a href="/post/${post.id}/">💬 ${post.comments_count}</a>
