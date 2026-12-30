@@ -47,10 +47,17 @@ function commentHtml(c, topId, isReply) {
 }
 
 function threadHtml(c) {
-  const replies = (c.replies || []).map(r => commentHtml(r, c.id, true)).join("");
+  const all = c.replies || [];
+  const first = all.slice(0, 2).map(r => commentHtml(r, c.id, true)).join("");
+  const rest = all.slice(2).map(r => commentHtml(r, c.id, true)).join("");
+  const moreBtn = rest
+    ? `<button type="button" class="comment-action more-replies"
+         data-more-replies="${all.length - 2}">View more replies (${all.length - 2})</button>
+       <div class="hidden-replies" hidden>${rest}</div>`
+    : "";
   return `<div class="card comment-thread">
     ${commentHtml(c, c.id, false)}
-    ${replies ? `<div class="comment-replies">${replies}</div>` : ""}
+    ${all.length ? `<div class="comment-replies">${first}${moreBtn}</div>` : ""}
   </div>`;
 }
 
@@ -73,7 +80,7 @@ async function loadPost() {
   }
   document.getElementById("back-link").innerHTML =
     `<a href="/profile/${post.author.username}/">← Back to ${esc(post.author.username)}</a>`;
-  document.getElementById("post").innerHTML = postHtml(post, "post-full");
+  document.getElementById("post").innerHTML = postHtml(post, "post-full", false);
   await loadComments();
   loadMorePosts(post.author.username);
 }
@@ -115,6 +122,16 @@ async function deleteComment(id) {
 }
 
 document.getElementById("comments").addEventListener("click", function (e) {
+  const moreBtn = e.target.closest("[data-more-replies]");
+  if (moreBtn) {
+    const hidden = moreBtn.nextElementSibling;
+    const opening = hidden.hidden;
+    hidden.hidden = !opening;
+    moreBtn.textContent = opening
+      ? "Hide replies"
+      : `View more replies (${moreBtn.dataset.moreReplies})`;
+    return;
+  }
   const replyBtn = e.target.closest("[data-reply]");
   if (replyBtn) {
     startReply(Number(replyBtn.dataset.reply), replyBtn.dataset.username);

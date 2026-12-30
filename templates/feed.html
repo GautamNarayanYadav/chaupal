@@ -2,19 +2,51 @@
 {% block content %}
 <div class="stories" id="stories"></div>
 <div id="feed"><p class="muted">Loading...</p></div>
+<div id="feed-sentinel" class="scroll-sentinel"></div>
 {% endblock %}
 {% block scripts %}<script>
-async function loadFeed() {
+let nextFeedPage = null;
+
+async function loadStories() {
   const stories = await api("/stories/");
   const list = stories.results || stories;
   document.getElementById("stories").innerHTML = list.map(s =>
     `<div class="story">${avatarHtml(s.author)}<div>${esc(s.author.username)}</div></div>`
   ).join("");
+}
+
+async function loadFeed() {
+  loadStories();
   const data = await api("/posts/feed/");
   const posts = data.results || data;
   document.getElementById("feed").innerHTML = posts.length
-    ? posts.map(postHtml).join("")
+    ? posts.map(p => postHtml(p)).join("")
     : '<div class="card">Your feed is empty. Follow people from Explore.</div>';
+  nextFeedPage = nextPagePath(data.next);
+  setScrollState("feed-sentinel", !!nextFeedPage, posts.length > 0);
+  feedScroll.check();
 }
+
+// Called by infinite scroll when the sentinel comes near the screen.
+async function loadMoreFeed() {
+  if (!nextFeedPage) return false;
+  const page = nextFeedPage;
+  nextFeedPage = null;
+  try {
+    const data = await api(page);
+    const posts = data.results || data;
+    document.getElementById("feed").insertAdjacentHTML(
+      "beforeend", posts.map(p => postHtml(p)).join(""));
+    nextFeedPage = nextPagePath(data.next);
+    setScrollState("feed-sentinel", !!nextFeedPage, true);
+    return !!nextFeedPage;
+  } catch (e) {
+    nextFeedPage = page;
+    document.getElementById("feed-sentinel").innerHTML =
+      '<p class="muted scroll-end">Could not load more. Tap to try again.</p>';
+    return false;
+  }
+}
+const feedScroll = infiniteScroll("feed-sentinel", loadMoreFeed);
 loadFeed();
 </script>{% endblock %}

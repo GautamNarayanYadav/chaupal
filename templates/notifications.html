@@ -4,11 +4,20 @@
 <h2>Notifications</h2>
 <div id="requests"></div>
 <div id="list"><p class="muted">Loading...</p></div>
+<div id="notes-sentinel" class="scroll-sentinel"></div>
 {% endblock %}
 {% block scripts %}<script>
 const words = {like:"liked your post", comment:"commented on your post", reply:"replied to your comment",
   follow:"started following you", follow_request:"sent you a follow request",
   follow_accept:"accepted your follow request"};
+let nextNotesPage = null;
+
+function noteHtml(n) {
+  return `<div class="card post-head">${avatarHtml(n.actor)}
+   <div><a href="/profile/${n.actor.username}/"><b>${esc(n.actor.username)}</b></a>
+   ${words[n.type] || n.type}<div class="muted">${new Date(n.created_at).toLocaleString()}</div></div></div>`;
+}
+
 async function loadAll() {
   const reqs = await api("/profiles/follow_requests/");
   document.getElementById("requests").innerHTML = reqs.map(r =>
@@ -18,16 +27,39 @@ async function loadAll() {
      <button class="btn ghost" onclick="answer(${r.id},'reject')">Delete</button></div>`).join("");
   const data = await api("/notifications/");
   const notes = data.results || data;
-  document.getElementById("list").innerHTML = notes.length ? notes.map(n =>
-    `<div class="card post-head">${avatarHtml(n.actor)}
-     <div><a href="/profile/${n.actor.username}/"><b>${esc(n.actor.username)}</b></a>
-     ${words[n.type] || n.type}<div class="muted">${new Date(n.created_at).toLocaleString()}</div></div></div>`
-  ).join("") : '<div class="card">No notifications yet.</div>';
+  document.getElementById("list").innerHTML = notes.length
+    ? notes.map(noteHtml).join("")
+    : '<div class="card">No notifications yet.</div>';
+  nextNotesPage = nextPagePath(data.next);
+  setScrollState("notes-sentinel", !!nextNotesPage, notes.length > 0);
+  notesScroll.check();
   api("/notifications/mark_all_read/", {method:"POST"});
 }
+
+// Called by infinite scroll when the sentinel comes near the screen.
+async function loadMoreNotes() {
+  if (!nextNotesPage) return false;
+  const page = nextNotesPage;
+  nextNotesPage = null;
+  try {
+    const data = await api(page);
+    const notes = data.results || data;
+    document.getElementById("list").insertAdjacentHTML("beforeend", notes.map(noteHtml).join(""));
+    nextNotesPage = nextPagePath(data.next);
+    setScrollState("notes-sentinel", !!nextNotesPage, true);
+    return !!nextNotesPage;
+  } catch (e) {
+    nextNotesPage = page;
+    document.getElementById("notes-sentinel").innerHTML =
+      '<p class="muted scroll-end">Could not load more. Tap to try again.</p>';
+    return false;
+  }
+}
+
 async function answer(id, what) {
   await api(`/profiles/follow-requests/${id}/${what}/`, {method:"POST"});
   loadAll();
 }
+const notesScroll = infiniteScroll("notes-sentinel", loadMoreNotes);
 loadAll();
 </script>{% endblock %}

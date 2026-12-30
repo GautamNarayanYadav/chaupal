@@ -5,13 +5,43 @@
 <input id="search" placeholder="Search users or posts..." oninput="searchAll(this.value)">
 <div id="users"></div>
 <div id="posts"><p class="muted">Loading...</p></div>
+<div id="explore-sentinel" class="scroll-sentinel"></div>
 {% endblock %}
 {% block scripts %}<script>
+let nextExplorePage = null;
+
 async function loadExplore() {
   const data = await api("/posts/explore/");
   const posts = data.results || data;
-  document.getElementById("posts").innerHTML = posts.map(postHtml).join("");
+  document.getElementById("posts").innerHTML = posts.length
+    ? posts.map(p => postHtml(p)).join("")
+    : '<div class="card">No posts yet.</div>';
+  nextExplorePage = nextPagePath(data.next);
+  setScrollState("explore-sentinel", !!nextExplorePage, posts.length > 0);
+  exploreScroll.check();
 }
+
+// Called by infinite scroll when the sentinel comes near the screen.
+async function loadMoreExplore() {
+  if (!nextExplorePage) return false;
+  const page = nextExplorePage;
+  nextExplorePage = null;
+  try {
+    const data = await api(page);
+    const posts = data.results || data;
+    document.getElementById("posts").insertAdjacentHTML(
+      "beforeend", posts.map(p => postHtml(p)).join(""));
+    nextExplorePage = nextPagePath(data.next);
+    setScrollState("explore-sentinel", !!nextExplorePage, true);
+    return !!nextExplorePage;
+  } catch (e) {
+    nextExplorePage = page;
+    document.getElementById("explore-sentinel").innerHTML =
+      '<p class="muted scroll-end">Could not load more. Tap to try again.</p>';
+    return false;
+  }
+}
+
 async function searchAll(q) {
   if (!q) { document.getElementById("users").innerHTML = ""; return loadExplore(); }
   const data = await api("/profiles/?search=" + encodeURIComponent(q));
@@ -21,5 +51,6 @@ async function searchAll(q) {
      <a href="/profile/${u.username}/"><b>${esc(u.username)}</b></a>
      <span class="muted">${esc(u.bio)}</span></div>`).join("");
 }
+const exploreScroll = infiniteScroll("explore-sentinel", loadMoreExplore);
 loadExplore();
 </script>{% endblock %}
